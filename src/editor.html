@@ -1,0 +1,976 @@
+<div class="edit" id="editView" hidden>
+<style>
+.edit{max-width:1180px;margin:0 auto;padding:0 var(--pad) calc(20px + env(safe-area-inset-bottom));display:grid;gap:12px;grid-template-columns:minmax(0,1fr)}
+@media (min-width:900px){.edit{grid-template-columns:minmax(0,1fr) 380px;align-items:start;padding-top:12px}.edcol{position:sticky;top:64px}}
+@media (min-width:1300px){.edit{grid-template-columns:minmax(0,1fr) 420px}}
+.edstage{position:relative;background:#171717;border-radius:18px;overflow:hidden;touch-action:none;border:1px solid var(--line)}
+#ecv{display:block;touch-action:none;width:100%}
+.tools{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding:2px 0 4px;scroll-snap-type:x proximity}
+.tools::-webkit-scrollbar{display:none}
+.tool{flex:none;scroll-snap-align:start;display:grid;justify-items:center;gap:2px;min-width:58px;min-height:54px;padding:6px 6px 5px;border-radius:12px;border:1px solid var(--line);background:var(--card);cursor:pointer;font-size:11px;color:#cfcfcf}
+.tool svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.tool.on{border-color:var(--gold);background:#2a2610;color:#fff}
+.bar{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:8px}
+.tchips{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:4px 0 10px}
+.tchip{min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--card);cursor:pointer;font-size:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:4px 2px;color:inherit;position:relative}
+.tchip i{display:block;width:22px;height:5px;border-radius:2px}
+.tchip.on{border-color:#f6c90e;box-shadow:0 0 0 1px #f6c90e inset;background:rgba(246,201,14,.08)}
+.tchip kbd{position:absolute;top:2px;right:4px;font:10px/1 inherit;opacity:.45}
+.mini{min-height:40px;min-width:40px;padding:0 10px;border-radius:10px;border:1px solid var(--line);background:var(--card);cursor:pointer;font-size:13px;display:inline-flex;align-items:center;gap:6px}
+.mini svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.mini.on{border-color:var(--gold);color:var(--gold)}
+.mini:disabled{opacity:.35}
+.sep{width:1px;height:26px;background:var(--line);margin:0 2px}
+.swatches{display:flex;gap:6px;flex-wrap:wrap}
+.swatches button{width:30px;height:30px;border-radius:50%;border:2px solid transparent;cursor:pointer;box-shadow:0 0 0 1px rgba(255,255,255,.12) inset}
+.swatches button.on{border-color:#fff}
+.insp .row{display:grid;grid-template-columns:96px minmax(0,1fr);gap:8px;align-items:center;margin:7px 0}
+.insp .row2{display:grid;grid-template-columns:96px repeat(2,minmax(0,1fr));gap:8px;align-items:center;margin:7px 0}
+.insp label{font-size:13px;color:var(--mut)}
+.insp input[type=number],.insp input[type=text],.insp select{width:100%;min-height:38px;background:#151515;border:1px solid var(--line);border-radius:10px;padding:6px 8px;font-size:16px;color:var(--ink)}
+.insp h3{margin:12px 0 4px;font:600 13px Poppins,sans-serif;color:#ddd}
+.insp .acts2{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.val{display:grid;gap:6px;margin:0;padding:0;list-style:none}
+.val li{display:grid;grid-template-columns:10px 1fr;gap:8px;align-items:start;font-size:13px;color:#d8d8d8}
+.val li i{width:8px;height:8px;border-radius:50%;margin-top:6px;background:var(--ok)}
+.val li.warn i{background:var(--gold)}.val li.err i{background:var(--red)}
+.lib{display:grid;gap:6px;max-height:260px;overflow:auto}
+.lib div{display:flex;align-items:center;gap:6px;background:#161616;border-radius:10px;padding:6px 6px 6px 10px}
+.lib div span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px}
+.lib small{color:var(--mut)}
+.ehint{text-align:center;font-size:12.5px;color:var(--mut);margin:6px 0 0;min-height:18px}
+
+.drop{display:grid;gap:4px;justify-items:center;text-align:center;padding:18px 12px;border:1.5px dashed #3a3a3a;border-radius:14px;cursor:pointer;background:#161616}
+.drop.over{border-color:var(--gold);background:#221f10}
+.legend2{display:flex;flex-wrap:wrap;gap:10px;margin-top:6px;font-size:12px;color:var(--mut)}
+.legend2 span::before{content:"";display:inline-block;width:12px;height:4px;border-radius:2px;background:var(--c);margin-right:5px;vertical-align:middle}
+.coord{position:absolute;right:10px;top:8px;font:12px ui-monospace,Menlo,monospace;color:#9a9a9a;pointer-events:none}
+</style>
+
+<div class="edcol">
+  <div class="tools" id="tools"></div>
+  <div class="edstage" id="estage">
+    <canvas id="ecv"></canvas>
+    <div class="coord" id="coord"></div>
+    <div class="toast" id="etoast"></div>
+  </div>
+  <p class="ehint" id="ehint"></p>
+  <div class="bar">
+    <button class="mini" id="eUndo" title="Undo (Ctrl+Z)"><svg viewBox="0 0 24 24"><path d="M9 14L4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/></svg></button>
+    <button class="mini" id="eRedo" title="Redo (Ctrl+Y)"><svg viewBox="0 0 24 24"><path d="M15 14l5-5-5-5"/><path d="M20 9H9a5 5 0 0 0 0 10h3"/></svg></button>
+    <span class="sep"></span>
+    <button class="mini" id="eMulti" title="Tap to add to selection">Multi</button>
+    <button class="mini" id="eAll">All</button>
+    <button class="mini" id="eDup" title="Duplicate (Ctrl+D)">Duplicate</button>
+    <button class="mini" id="eDel" title="Delete">Delete</button>
+    <span class="sep"></span>
+    <label class="mini">Grid <select id="eGrid" style="background:none;border:0;color:inherit;font:inherit"><option value="0">off</option><option value="1">1</option><option value="2.5" selected>2.5</option><option value="5">5</option><option value="10">10</option></select></label>
+    <button class="mini on" id="eSnapPt" title="Snap to existing endpoints">Ends</button>
+    <button class="mini on" id="eSnapAng" title="Snap angles to 15°">15°</button>
+    <button class="mini on" id="eAnim" title="Animate moving parts">Animate</button>
+  </div>
+  <div class="bar">
+    <button class="btn go" id="ePlay" style="flex:1">Play it</button>
+    <button class="btn" id="eSolve" style="flex:1">Solve it</button>
+  </div>
+</div>
+
+<div class="side">
+
+  <section class="card insp" id="insp"></section>
+  <section class="card insp" id="impCard">
+    <h2>Screenshot → level</h2>
+    <p class="note" style="margin:-4px 0 10px">Turn a screenshot or photo of the game into a playable, solvable level. Every wall is measured to a fraction of a pixel.</p>
+    <label class="drop" id="impDrop"><input type="file" id="impFile" accept="image/*" hidden>
+      <b>Choose or drop a screenshot</b><span class="note">Photos, stretched or cropped images work too</span></label>
+    <div id="impOut" hidden>
+      <canvas id="impCv" style="width:100%;border-radius:12px;margin-top:10px;background:#111"></canvas>
+      <div class="legend2"><span style="--c:#4dd0e1">walls</span><span style="--c:#e8323c">exit</span><span style="--c:#ffd60a">bricks</span><span style="--c:#ff4fff">ghost</span><span style="--c:#ffe066">checkpoint</span><span style="--c:#7cd65a">anchor</span></div>
+      <p class="note" style="margin:6px 0 0" id="impHint">Tap any part on the picture to change its type.</p>
+      <div id="impType"></div>
+      <ul class="val" id="impRep" style="margin-top:8px"></ul>
+      <div class="row" style="margin-top:8px"><label for="impCount">Bounces</label><input type="number" id="impCount" min="0" step="1" inputmode="numeric"></div>
+      <div class="acts2"><button class="mini" id="impOpen">Open in editor</button><button class="mini" id="impSolve">Solve it</button></div>
+    </div>
+  </section>
+
+  <section class="card insp">
+    <h2>Level</h2>
+    <div class="row"><label for="lName">Name</label><input type="text" id="lName"></div>
+    <div class="row"><label for="lCount">Bounces</label><input type="number" id="lCount" min="0" max="100000" step="1" inputmode="numeric"></div>
+    <div class="row"><label for="lPull">Max pull</label><input type="number" id="lPull" min="3" max="60" step="1" inputmode="decimal"></div>
+    <div class="row"><label for="lFixed">Pull</label><label class="chk" style="margin:0"><input type="checkbox" id="lFixed"> Always full pull (aim only)</label></div>
+    <div class="row"><label for="lTpl">New from</label><select id="lTpl">
+      <option value="">Choose a template…</option><option value="box">Box, exit on top</option><option value="empty">Empty box (no exit)</option>
+      <option value="rooms">Two rooms + portals</option><option value="vault">Key vault</option><option value="blank">Blank canvas</option></select></div>
+  </section>
+
+  <section class="card">
+    <h2>Checks</h2>
+    <ul class="val" id="val"></ul>
+  </section>
+
+  <section class="card insp">
+    <h2>My levels</h2>
+    <div class="acts2" style="margin:0 0 10px"><button class="mini" id="libSave">Save</button><button class="mini" id="libSaveNew">Save as new</button></div>
+    <div class="lib" id="lib"></div>
+  </section>
+
+  <details class="card insp">
+    <summary>Import / export JSON</summary>
+    <textarea id="eJson" spellcheck="false" style="margin-top:10px"></textarea>
+    <div class="acts2"><button class="mini" id="eCopy">Copy</button><button class="mini" id="eImport">Load pasted JSON</button><span class="note" id="eJsonMsg"></span></div>
+  </details>
+</div>
+</div>
+
+<script>
+{
+  const W = WALLS, $ = id => document.getElementById(id);
+  const cv = $('ecv'), ctx = cv.getContext('2d');
+  const PAL = ['#ff9800', '#29b6f6', '#7cd65a', '#b388ff', '#ff5f7e', '#26d7c4'];
+  const KCOL = { wall: '#fff', red: '#e8323c', yellow: '#ffd60a', ghost: 'rgba(255,255,255,.35)', pink: '#ff4fc8' };
+  /* ---------- part types: one place that knows how to turn any part into another ---------- */
+  const TYPES_SEG = [['wall', 'Wall', '#fff'], ['red', 'Exit', '#e8323c'], ['yellow', 'Brick', '#ffd60a'], ['ghost', 'Ghost', '#8d8d8d'], ['pink', 'Target', '#ff4fc8'], ['door', 'Door', '#ff9800'], ['pad', 'Portal pad', '#29b6f6'], ['portal', 'Portal line', '#29b6f6']];
+  const TYPES_CIRC = [['checkpoint', 'Checkpoint', '#8d8d8d'], ['key', 'Key', '#ff9800'], ['arrow', 'Arrow pad', '#4dd0e1']];
+  const typeOfSeg = o => o.k === 'portal' && o.side ? 'pad' : o.k;
+  function typeChips(cur, list) {
+    return `<div class="tchips" role="group" aria-label="Part type">${list.map((t, i) => `<button class="tchip${t[0] === cur ? ' on' : ''}" data-ty="${t[0]}" aria-pressed="${t[0] === cur}"><i style="background:${t[2]}${t[0] === 'pad' ? ';box-shadow:0 3px 0 #fff' : ''}"></i>${t[1]}<kbd>${i + 1}</kbd></button>`).join('')}</div>`;
+  }
+  function portalColour(level, o) { // pair with a lone portal if there is one, else start a new colour
+    const lock = new Set(level.segs.filter(q => q.k === 'door').map(q => q.c).concat(level.circles.filter(q => q.k === 'key').map(q => q.c)));
+    const cnt = {}; level.segs.forEach(q => { if (q !== o && q.k === 'portal') cnt[q.c] = (cnt[q.c] || 0) + 1; });
+    const lone = Object.keys(cnt).find(c => cnt[c] === 1 && !lock.has(c)); if (lone) return lone;
+    if (o.c && !cnt[o.c] && !lock.has(o.c)) return o.c;
+    return PAL.find(c => !cnt[c] && !lock.has(c)) || PAL[1];
+  }
+  function setSegType(level, o, nt) {
+    const old = typeOfSeg(o); if (old === nt) return;
+    const oldK = o.k;
+    if (nt === 'pad' || nt === 'portal') {
+      if (old !== 'pad' && old !== 'portal') o.c = portalColour(level, o);
+      o.k = 'portal';
+      if (nt === 'pad') { // open side faces the middle of the level; a thin strip on top of its block
+        const xs = level.segs.flatMap(q => [q.a[0], q.b[0]]), ys = level.segs.flatMap(q => [q.a[1], q.b[1]]);
+        const cx = (Math.min(...xs) + Math.max(...xs)) / 2, cy = (Math.min(...ys) + Math.max(...ys)) / 2;
+        const ux = o.b[0] - o.a[0], uy = o.b[1] - o.a[1], mx = (o.a[0] + o.b[0]) / 2, my = (o.a[1] + o.b[1]) / 2;
+        o.side = -uy * (cx - mx) + ux * (cy - my) >= 0 ? 1 : -1; o.hw = 0.85;
+      } else { delete o.side; delete o.hw; }
+      return;
+    }
+    if (old === 'pad') delete o.hw;
+    else if (o.hw && W.HW_KIND[oldK]) { const h = o.hw / W.HW_KIND[oldK] * W.HW_KIND[nt]; if (Math.abs(h - W.HW_KIND[nt]) / W.HW_KIND[nt] < 0.04) delete o.hw; else o.hw = Math.round(h * 100) / 100; }
+    delete o.side; o.k = nt;
+    if (nt === 'door') o.c = oldK === 'door' ? o.c : (PAL.find(c => !level.segs.some(q => q.k === 'portal' && q.c === c)) || PAL[0]); else delete o.c;
+  }
+  function setCircType(o, nt) {
+    if (o.k === nt) return; o.k = nt;
+    if (nt === 'checkpoint') { o.rad = 7.3; delete o.c; delete o.ang; }
+    else if (nt === 'key') { o.rad = 5; o.c = o.c || PAL[0]; delete o.move; delete o.ang; }
+    else { o.rad = 6; o.ang = o.ang || 0; delete o.c; delete o.move; }
+  }
+  const TAU = Math.PI * 2, D2R = Math.PI / 180;
+  const ico = p => `<svg viewBox="0 0 24 24">${p}</svg>`;
+  const TOOLS = [
+    ['select', 'Select', ico('<path d="M5 3l14 8-6 2-3 6z"/>'), 'Tap to select · drag to move · drag empty space to box-select'],
+    ['wall', 'Wall', ico('<path d="M4 20L20 4" stroke-width="3"/>'), 'Drag to draw a wall'],
+    ['red', 'Exit', ico('<path d="M4 20L20 4" stroke="#e8323c" stroke-width="3"/>'), 'Drag to draw a red exit'],
+    ['yellow', 'Brick', ico('<path d="M4 12h16" stroke="#ffd60a" stroke-width="4"/>'), 'Drag to draw a yellow brick (breaks after one hit)'],
+    ['ghost', 'Ghost', ico('<path d="M4 12h16" stroke-dasharray="3 3" stroke-width="3"/>'), 'Drag to draw a ghost wall (solid after you pass through)'],
+    ['pink', 'Target', ico('<path d="M4 12h16" stroke="#ff4fc8" stroke-width="4"/>'), 'Drag to draw a pink wall that must be hit'],
+    ['door', 'Door', ico('<path d="M4 12h16" stroke-width="5" stroke="#ff9800"/>'), 'Drag to draw a door in the current colour'],
+    ['key', 'Key', ico('<circle cx="8" cy="12" r="4"/><path d="M12 12h9M18 12v3"/>'), 'Tap to place a key in the current colour'],
+    ['portal', 'Portal', ico('<path d="M6 4v16M18 4v16" stroke="#29b6f6" stroke-width="3"/>'), 'Drag to draw a portal pad (with its block); draw two of the same colour to link them. Change it to a line portal with the type buttons'],
+    ['mover', 'Moving', ico('<path d="M6 12h12" stroke-width="3"/><path d="M3 8l-2 4 2 4M21 8l2 4-2 4" stroke="#4dd0e1"/>'), 'Drag to draw a moving wall (back and forth); pick how it moves in the inspector'],
+    ['arc', 'Arc', ico('<path d="M5 18a9 9 0 1 1 14 0"/>'), 'Drag from the centre outward; then adjust the ends'],
+    ['checkpoint', 'Checkpt', ico('<circle cx="12" cy="12" r="7" fill="#777" stroke="none"/>'), 'Tap to place a checkpoint, drag to size it'],
+    ['arrow', 'Arrow', ico('<circle cx="12" cy="12" r="9"/><path d="M7 12h10M13 8l4 4-4 4"/>'), 'Drag in the direction the pad should send the ball'],
+    ['spawn', 'Anchor', ico('<circle cx="12" cy="12" r="9" stroke-dasharray="3 3"/><circle cx="12" cy="12" r="4" fill="currentColor"/>'), 'Tap to set the ball\'s anchor; it can be pulled back up to the dashed circle'],
+    ['erase', 'Erase', ico('<path d="M4 20h16M7 16l9-9 3 3-9 9H7z"/>'), 'Tap or drag over objects to delete them'],
+  ];
+  const MOTIONS = [['', 'Still', 'Does not move'], ['slide', 'Slide', 'Smooth back-and-forth (sine) around its place'], ['linear', 'Back & forth', 'Constant speed to the end of its travel and back'], ['hop', 'Hop', 'Waits, jumps to the other spot, waits, jumps back'], ['rot', 'Rotate', 'Spins around a pivot'], ['swing', 'Swing', 'Pendulum around a pivot']];
+  const SEGK = ['wall', 'red', 'yellow', 'ghost', 'pink', 'door', 'portal'];
+
+  let lv = null, sel = [], tool = 'select', color = PAL[0], multi = false;
+  let undo = [], redo = [], pre = null, clip = null, libId = null;
+  let grid = 2.5, snapPt = true, snapAng = true, animOn = true, clock = 0, lastT = performance.now();
+  let view = { s: 1, ox: 0, oy: 0, w: 300, h: 400, dpr: 1 }, frame = [-12, -12, 112, 202];
+  let drag = null, hover = null, snapMark = null, visible = false;
+
+  /* ---------- templates ---------- */
+  const S = (ax, ay, bx, by, k, x) => Object.assign({ a: [ax, ay], b: [bx, by], k: k || 'wall' }, x || {});
+  function tpl(name) {
+    const box = (top) => [S(0, 0, 40, 0), top ? S(40, 0, 60, 0, 'red') : S(40, 0, 60, 0), S(60, 0, 100, 0), S(100, 0, 100, 200), S(100, 200, 0, 200), S(0, 200, 0, 0)];
+    switch (name) {
+      case 'empty': return { name: 'My level', count: 3, spawn: [50, 150], segs: box(false) };
+      case 'rooms': return { name: 'Two rooms', count: 2, spawn: [25, 150], segs: [S(0, 0, 55, 0), S(55, 0, 100, 0, 'red'), S(100, 0, 100, 130), S(100, 130, 100, 170, 'portal', { c: PAL[1] }), S(100, 170, 100, 200), S(100, 200, 0, 200), S(0, 200, 0, 60), S(0, 60, 0, 20, 'portal', { c: PAL[1] }), S(0, 20, 0, 0), S(50, 0, 50, 200)] };
+      case 'vault': return { name: 'Key vault', count: 3, spawn: [30, 160], segs: box(true).concat([S(30, 0, 30, 40), S(70, 0, 70, 40), S(30, 40, 70, 40, 'door', { c: PAL[0] })]), circles: [{ p: [80, 120], rad: 5, k: 'key', c: PAL[0] }] };
+      case 'blank': return { name: 'My level', count: 1, spawn: [50, 150], segs: [] };
+      default: return { name: 'My level', count: 3, spawn: [50, 150], segs: box(true) };
+    }
+  }
+  function norm(l) { l.segs = l.segs || []; l.arcs = l.arcs || []; l.circles = l.circles || []; l.spawn = l.spawn || [50, 150]; l.count = l.count | 0; return l; }
+
+  /* ---------- history ---------- */
+  const snap = () => JSON.stringify(lv);
+  function begin() { if (pre == null) pre = snap(); }
+  function commit() {
+    if (pre == null) return; const now = snap();
+    if (now !== pre) { undo.push(pre); if (undo.length > 200) undo.shift(); redo = []; persist(); }
+    pre = null; refresh();
+  }
+  function setLevel(l, keepHistory) {
+    if (!keepHistory) { undo = []; redo = []; }
+    lv = norm(JSON.parse(JSON.stringify(l))); sel = sel.filter(exists); refresh(); fit();
+  }
+  function doUndo() { if (!undo.length) return; redo.push(snap()); lv = JSON.parse(undo.pop()); sel = sel.filter(exists); refresh(); persist(); }
+  function doRedo() { if (!redo.length) return; undo.push(snap()); lv = JSON.parse(redo.pop()); sel = sel.filter(exists); refresh(); persist(); }
+  function persist() { try { localStorage.setItem('walls.editor.current', JSON.stringify({ lv, libId })); } catch (e) {} }
+
+  /* ---------- object access ---------- */
+  const key = (t, i) => t + i;
+  const parse = k => k === 'spawn' ? { t: 'spawn' } : { t: k[0], i: +k.slice(1) };
+  const obj = k => { const p = parse(k); return p.t === 's' ? lv.segs[p.i] : p.t === 'a' ? lv.arcs[p.i] : p.t === 'c' ? lv.circles[p.i] : p.t === 'spawn' ? lv.spawn : null; };
+  const exists = k => !!obj(k);
+  function removeKeys(keys) {
+    const del = { s: new Set(), a: new Set(), c: new Set() };
+    keys.forEach(k => { const p = parse(k); if (del[p.t]) del[p.t].add(p.i); });
+    lv.segs = lv.segs.filter((_, i) => !del.s.has(i)); lv.arcs = lv.arcs.filter((_, i) => !del.a.has(i)); lv.circles = lv.circles.filter((_, i) => !del.c.has(i));
+    sel = [];
+  }
+
+  /* ---------- geometry helpers ---------- */
+  const dist = (ax, ay, bx, by) => Math.sqrt((ax - bx) ** 2 + (ay - by) ** 2);
+  function dSeg(px, py, a, b) { const ex = b[0] - a[0], ey = b[1] - a[1], l2 = ex * ex + ey * ey; let t = l2 ? ((px - a[0]) * ex + (py - a[1]) * ey) / l2 : 0; t = Math.max(0, Math.min(1, t)); return dist(px, py, a[0] + ex * t, a[1] + ey * t); }
+  const arcEnd = (A, e) => { const an = e ? A.a1 : A.a0; return [A.c[0] + Math.cos(an) * A.rad, A.c[1] + Math.sin(an) * A.rad]; };
+  function dArc(px, py, A) {
+    const an = Math.atan2(py - A.c[1], px - A.c[0]);
+    if (W.angIn(an, A.a0, A.a1)) return Math.abs(dist(px, py, A.c[0], A.c[1]) - A.rad);
+    const e0 = arcEnd(A, 0), e1 = arcEnd(A, 1); return Math.min(dist(px, py, e0[0], e0[1]), dist(px, py, e1[0], e1[1]));
+  }
+  const round = (v, g) => g ? Math.round(v / g) * g : Math.round(v * 100) / 100;
+  function allPoints(excl) {
+    const pts = [];
+    lv.segs.forEach((s, i) => { if (excl && excl.has('s' + i)) return; pts.push(s.a, s.b); });
+    lv.arcs.forEach((a, i) => { if (excl && excl.has('a' + i)) return; pts.push(arcEnd(a, 0), arcEnd(a, 1), a.c); });
+    return pts;
+  }
+  function snapP(x, y, excl) {
+    snapMark = null;
+    if (snapPt) {
+      const tol = 12 / view.s; let best = null, bd = tol;
+      allPoints(excl).forEach(p => { const d = dist(x, y, p[0], p[1]); if (d < bd) { bd = d; best = p; } });
+      if (best) { snapMark = best; return [best[0], best[1]]; }
+    }
+    return [round(x, grid), round(y, grid)];
+  }
+  function snapAngle(a, b) {
+    if (!snapAng) return b;
+    const dx = b[0] - a[0], dy = b[1] - a[1], len = Math.sqrt(dx * dx + dy * dy), an = Math.round(Math.atan2(dy, dx) / (15 * D2R)) * 15 * D2R;
+    if (snapMark) return b; // endpoint snaps win
+    return [round(a[0] + Math.cos(an) * len, 0), round(a[1] + Math.sin(an) * len, 0)];
+  }
+
+  /* ---------- view ---------- */
+  function contentBox() {
+    let x0 = 0, y0 = 0, x1 = 100, y1 = 200;
+    const ext = (x, y) => { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); };
+    lv.segs.forEach(s => { ext(...s.a); ext(...s.b); });
+    lv.arcs.forEach(a => { ext(a.c[0] - a.rad, a.c[1] - a.rad); ext(a.c[0] + a.rad, a.c[1] + a.rad); });
+    lv.circles.forEach(c => ext(...c.p)); ext(...lv.spawn);
+    return [x0 - 12, y0 - 12, x1 + 12, y1 + 12];
+  }
+  function fit() {
+    if (!visible) return;
+    frame = contentBox();
+    const st = $('estage'), maxW = st.clientWidth, wide = innerWidth >= 900;
+    const maxH = wide ? innerHeight - 290 : Math.max(320, innerHeight * 0.58);
+    const fw = frame[2] - frame[0], fh = frame[3] - frame[1];
+    const s = Math.min(maxW / fw, maxH / fh), w = maxW, h = Math.round(fh * s), dpr = Math.min(3, devicePixelRatio || 1);
+    cv.style.height = h + 'px'; cv.width = w * dpr; cv.height = h * dpr;
+    view = { s, ox: (w - fw * s) / 2 - frame[0] * s, oy: -frame[1] * s, w, h, dpr };
+  }
+  const X = x => view.ox + x * view.s, Y = y => view.oy + y * view.s;
+  function toW(e) { const r = cv.getBoundingClientRect(); return [(e.clientX - r.left - view.ox) / view.s, (e.clientY - r.top - view.oy) / view.s]; }
+
+  /* ---------- hit testing ---------- */
+  function pick(x, y) {
+    const tol = 11 / view.s;
+    if (dist(x, y, lv.spawn[0], lv.spawn[1]) < Math.max(4, tol)) return 'spawn';
+    for (let i = lv.circles.length - 1; i >= 0; i--) { const c = lv.circles[i]; if (dist(x, y, c.p[0], c.p[1]) < Math.max(c.rad || 5, tol)) return 'c' + i; }
+    let best = null, bd = tol;
+    lv.segs.forEach((s, i) => { const d = dSeg(x, y, s.a, s.b); if (d < bd) { bd = d; best = 's' + i; } });
+    lv.arcs.forEach((a, i) => { const d = dArc(x, y, a); if (d < bd) { bd = d; best = 'a' + i; } });
+    return best;
+  }
+  function handles() {
+    if (sel.length !== 1) return [];
+    const k = sel[0], p = parse(k), o = obj(k), H = [];
+    if (p.t === 's') {
+      H.push({ id: 'a', x: o.a[0], y: o.a[1] }, { id: 'b', x: o.b[0], y: o.b[1] });
+      if (o.move && (o.move.type === 'rot' || o.move.type === 'swing')) H.push({ id: 'piv', x: o.move.cx, y: o.move.cy, kind: 'piv' });
+      if (o.move && (o.move.type === 'slide' || o.move.type === 'linear' || o.move.type === 'hop')) H.push({ id: 'sl', x: (o.a[0] + o.b[0]) / 2 + o.move.dx, y: (o.a[1] + o.b[1]) / 2 + o.move.dy, kind: 'mv' });
+    } else if (p.t === 'a') {
+      const e0 = arcEnd(o, 0), e1 = arcEnd(o, 1);
+      H.push({ id: 'r0', x: e0[0], y: e0[1] }, { id: 'r1', x: e1[0], y: e1[1] }, { id: 'ctr', x: o.c[0], y: o.c[1], kind: 'piv' });
+    } else if (p.t === 'c') {
+      if (o.k === 'checkpoint') H.push({ id: 'rad', x: o.p[0] + o.rad, y: o.p[1] });
+      if (o.k === 'arrow') H.push({ id: 'ang', x: o.p[0] + Math.cos(o.ang) * (o.rad + 6), y: o.p[1] + Math.sin(o.ang) * (o.rad + 6) });
+    }
+    return H;
+  }
+
+  /* ---------- transforms ---------- */
+  function translate(k, dx, dy) {
+    const p = parse(k), o = obj(k);
+    if (p.t === 's') { o.a = [o.a[0] + dx, o.a[1] + dy]; o.b = [o.b[0] + dx, o.b[1] + dy]; if (o.move && (o.move.type === 'rot' || o.move.type === 'swing')) { o.move.cx += dx; o.move.cy += dy; } }
+    else if (p.t === 'a') o.c = [o.c[0] + dx, o.c[1] + dy];
+    else if (p.t === 'c') o.p = [o.p[0] + dx, o.p[1] + dy];
+    else if (p.t === 'spawn') lv.spawn = [lv.spawn[0] + dx, lv.spawn[1] + dy];
+  }
+  function selBox() {
+    let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; const e = (x, y) => { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); };
+    sel.forEach(k => { const p = parse(k), o = obj(k); if (p.t === 's') { e(...o.a); e(...o.b); } else if (p.t === 'a') { e(o.c[0] - o.rad, o.c[1] - o.rad); e(o.c[0] + o.rad, o.c[1] + o.rad); } else if (p.t === 'c') e(...o.p); else e(...lv.spawn); });
+    return [x0, y0, x1, y1];
+  }
+  function transform(fp, fa, fv) { // point map, angle map, vector map
+    sel.forEach(k => {
+      const p = parse(k), o = obj(k);
+      if (p.t === 's') { o.a = fp(o.a); o.b = fp(o.b); if (o.move) { if (o.move.type === 'rot' || o.move.type === 'swing') { const c = fp([o.move.cx, o.move.cy]); o.move.cx = c[0]; o.move.cy = c[1]; if (fa.flip && o.move.type === 'rot') o.move.w = -o.move.w; } else { const v = fv([o.move.dx, o.move.dy]); o.move.dx = v[0]; o.move.dy = v[1]; } } }
+      else if (p.t === 'a') { o.c = fp(o.c); const n0 = fa(o.a0), n1 = fa(o.a1); if (fa.flip) { o.a0 = n1; o.a1 = n0; } else { o.a0 = n0; o.a1 = n1; } }
+      else if (p.t === 'c') { o.p = fp(o.p); if (o.k === 'arrow') o.ang = fa(o.ang); }
+      else lv.spawn = fp(lv.spawn);
+    });
+  }
+  const R4 = v => Math.round(v * 1e4) / 1e4;
+  function mirror(axis) {
+    if (!sel.length) return; begin(); const b = selBox(), cx = (b[0] + b[2]) / 2, cy = (b[1] + b[3]) / 2;
+    const fa = axis === 'h' ? a => Math.PI - a : a => -a; fa.flip = true;
+    transform(q => axis === 'h' ? [R4(2 * cx - q[0]), q[1]] : [q[0], R4(2 * cy - q[1])], fa, v => axis === 'h' ? [-v[0], v[1]] : [v[0], -v[1]]);
+    commit();
+  }
+  function rotate90() {
+    if (!sel.length) return; begin(); const b = selBox(), cx = (b[0] + b[2]) / 2, cy = (b[1] + b[3]) / 2;
+    const fa = a => a + Math.PI / 2;
+    transform(q => [R4(cx - (q[1] - cy)), R4(cy + (q[0] - cx))], fa, v => [-v[1], v[0]]);
+    commit();
+  }
+  function freeColor(used) { return PAL.find(c => !used.has(c)) || PAL[(Math.random() * PAL.length) | 0]; }
+  function cloneSel(dx, dy, src) {
+    const items = src || sel.filter(k => k !== 'spawn').map(k => ({ t: parse(k).t, o: JSON.parse(JSON.stringify(obj(k))) }));
+    // portal pairs that are copied together get a fresh colour so they stay a pair
+    const used = new Set(lv.segs.filter(s => s.k === 'portal').map(s => s.c)), remap = {};
+    const pc = {}; items.forEach(it => { if (it.t === 's' && it.o.k === 'portal') pc[it.o.c] = (pc[it.o.c] || 0) + 1; });
+    Object.keys(pc).forEach(c => { if (pc[c] === 2) { const n = freeColor(used); used.add(n); remap[c] = n; } });
+    begin(); sel = [];
+    items.forEach(it => {
+      const o = JSON.parse(JSON.stringify(it.o));
+      if (it.t === 's') { if (o.k === 'portal' && remap[o.c]) o.c = remap[o.c]; lv.segs.push(o); sel.push('s' + (lv.segs.length - 1)); }
+      else if (it.t === 'a') { lv.arcs.push(o); sel.push('a' + (lv.arcs.length - 1)); }
+      else { lv.circles.push(o); sel.push('c' + (lv.circles.length - 1)); }
+      translate(sel[sel.length - 1], dx, dy);
+    });
+    commit();
+  }
+
+  /* ---------- pointer ---------- */
+  cv.addEventListener('pointerdown', e => {
+    cv.setPointerCapture(e.pointerId);
+    const [x, y] = toW(e);
+    if (tool === 'select') {
+      const tol = 14 / view.s, h = handles().find(h => dist(x, y, h.x, h.y) < tol);
+      if (h) { begin(); drag = { mode: 'handle', h, k: sel[0] }; return; }
+      const k = pick(x, y);
+      if (k) {
+        if (multi || e.shiftKey) { sel = sel.includes(k) ? sel.filter(q => q !== k) : sel.concat(k); refresh(); if (!sel.includes(k)) return; }
+        else if (!sel.includes(k)) { sel = [k]; refresh(); }
+        if (e.altKey) { cloneSel(0, 0); }
+        begin(); drag = { mode: 'move', x0: x, y0: y, dx: 0, dy: 0, base: snap() };
+      } else { if (!multi && !e.shiftKey) sel = []; drag = { mode: 'marquee', x0: x, y0: y, x1: x, y1: y, add: sel.slice() }; refresh(); }
+      return;
+    }
+    if (tool === 'erase') { begin(); drag = { mode: 'erase' }; eraseAt(x, y); return; }
+    const p = snapP(x, y);
+    if (tool === 'spawn') { begin(); lv.spawn = p; commit(); return; }
+    if (tool === 'key') { begin(); lv.circles.push({ p, rad: 5, k: 'key', c: color }); sel = ['c' + (lv.circles.length - 1)]; commit(); return; }
+    drag = { mode: 'create', a: p, b: p };
+  });
+  cv.addEventListener('pointermove', e => {
+    const [x, y] = toW(e);
+    $('coord').textContent = `${x.toFixed(1)}, ${y.toFixed(1)}`;
+    if (!drag) { hover = tool === 'select' || tool === 'erase' ? pick(x, y) : null; if (tool !== 'select' && tool !== 'erase') snapP(x, y); return; }
+    if (drag.mode === 'move') {
+      let dx = x - drag.x0, dy = y - drag.y0;
+      if (grid) { dx = round(dx, grid); dy = round(dy, grid); }
+      lv = JSON.parse(drag.base); sel.forEach(k => translate(k, dx, dy));
+    } else if (drag.mode === 'handle') handleDrag(drag, x, y);
+    else if (drag.mode === 'marquee') {
+      drag.x1 = x; drag.y1 = y;
+      const x0 = Math.min(drag.x0, x), x1 = Math.max(drag.x0, x), y0 = Math.min(drag.y0, y), y1 = Math.max(drag.y0, y);
+      const inn = (q) => q[0] >= x0 && q[0] <= x1 && q[1] >= y0 && q[1] <= y1, s2 = new Set(drag.add);
+      lv.segs.forEach((s, i) => { if (inn(s.a) && inn(s.b)) s2.add('s' + i); });
+      lv.arcs.forEach((a, i) => { if (inn(a.c)) s2.add('a' + i); });
+      lv.circles.forEach((c, i) => { if (inn(c.p)) s2.add('c' + i); });
+      sel = [...s2];
+    } else if (drag.mode === 'erase') eraseAt(x, y);
+    else if (drag.mode === 'create') { let b = snapP(x, y); if (SEGK.includes(tool) || tool === 'mover') b = snapAngle(drag.a, b); drag.b = b; }
+  });
+  function end() {
+    if (!drag) return;
+    const d = drag; drag = null;
+    if (d.mode === 'create') create(d.a, d.b);
+    else if (d.mode === 'marquee') refresh();
+    else commit();
+    snapMark = null;
+  }
+  cv.addEventListener('pointerup', end);
+  cv.addEventListener('pointercancel', end);
+  cv.addEventListener('pointerleave', () => { hover = null; });
+
+  function handleDrag(d, x, y) {
+    const o = obj(d.k), h = d.h;
+    if (h.id === 'a' || h.id === 'b') { let p = snapP(x, y, new Set([d.k])); const other = h.id === 'a' ? o.b : o.a; p = snapAngle(other, p); o[h.id] = p; delete o[h.id === 'a' ? 'e0' : 'e1']; } // a moved end goes back to the automatic corner rule
+    else if (h.id === 'piv') { const p = snapP(x, y); o.move.cx = p[0]; o.move.cy = p[1]; }
+    else if (h.id === 'sl') { const p = snapP(x, y); o.move.dx = round(p[0] - (o.a[0] + o.b[0]) / 2, 0); o.move.dy = round(p[1] - (o.a[1] + o.b[1]) / 2, 0); }
+    else if (h.id === 'r0' || h.id === 'r1') {
+      let an = Math.atan2(y - o.c[1], x - o.c[0]); if (snapAng) an = Math.round(an / (15 * D2R)) * 15 * D2R;
+      o[h.id === 'r0' ? 'a0' : 'a1'] = R4(an); o.rad = Math.max(2, round(dist(x, y, o.c[0], o.c[1]), grid || 0.5));
+    } else if (h.id === 'ctr') { o.c = snapP(x, y, new Set([d.k])); }
+    else if (h.id === 'rad') o.rad = Math.max(2, round(dist(x, y, o.p[0], o.p[1]), grid || 0.5));
+    else if (h.id === 'ang') { let an = Math.atan2(y - o.p[1], x - o.p[0]); if (snapAng) an = Math.round(an / (15 * D2R)) * 15 * D2R; o.ang = R4(an); }
+  }
+  function eraseAt(x, y) { const k = pick(x, y); if (k && k !== 'spawn') { removeKeys([k]); } }
+  function create(a, b) {
+    const len = dist(a[0], a[1], b[0], b[1]);
+    begin();
+    if (tool === 'mover') { // a wall that goes back and forth along its own length (change the motion in the inspector)
+      if (len < 1) { pre = null; return; }
+      const ux = b[0] - a[0], uy = b[1] - a[1], l = Math.hypot(ux, uy) || 1;
+      lv.segs.push({ a, b, k: 'wall', move: { type: 'linear', dx: R4(ux / l * Math.min(30, l)), dy: R4(uy / l * Math.min(30, l)), period: 3 } }); sel = ['s' + (lv.segs.length - 1)]; commit(); return;
+    }
+    if (SEGK.includes(tool)) {
+      if (len < 1) { pre = null; return; }
+      const s = { a, b, k: tool };
+      if (tool === 'door') s.c = color;
+      if (tool === 'portal') {
+        // keep pairs: if this colour already has two ends, move on to a free colour
+        // a portal colour must not clash with a door/key colour, and holds exactly two ends
+        const lock = new Set(lv.segs.filter(q => q.k === 'door').map(q => q.c).concat(lv.circles.filter(q => q.k === 'key').map(q => q.c)));
+        const n = lv.segs.filter(q => q.k === 'portal' && q.c === color).length;
+        if (n >= 2 || lock.has(color)) {
+          const used = new Set([...lock, ...lv.segs.filter(q => q.k === 'portal').map(q => q.c)]);
+          const open1 = Object.entries(lv.segs.filter(q => q.k === 'portal').reduce((m, q) => (m[q.c] = (m[q.c] || 0) + 1, m), {})).find(([c, k]) => k === 1 && !lock.has(c));
+          color = open1 ? open1[0] : freeColor(used); renderTools(); renderInspector();
+        }
+        s.c = color;
+        // the game's portals are pads: a coloured strip on a white block, open on one side (facing the room)
+        setSegType(lv, s, 'pad'); s.c = color;
+        const ux = s.b[0] - s.a[0], uy = s.b[1] - s.a[1], l = Math.hypot(ux, uy) || 1, nx = -uy / l * s.side, ny = ux / l * s.side, bh = 1.25;
+        lv.segs.push({ a: [R4(s.a[0] - nx * (s.hw + bh)), R4(s.a[1] - ny * (s.hw + bh))], b: [R4(s.b[0] - nx * (s.hw + bh)), R4(s.b[1] - ny * (s.hw + bh))], k: 'wall', hw: bh });
+      }
+      lv.segs.push(s); sel = ['s' + (lv.segs.length - 1)];
+    } else if (tool === 'arc') {
+      const r = Math.max(4, round(len, grid || 0.5)), a0 = R4(len < 1 ? 0 : Math.atan2(b[1] - a[1], b[0] - a[0]));
+      lv.arcs.push({ c: a, rad: len < 1 ? 15 : r, a0, a1: R4(a0 + 1.5 * Math.PI), k: 'wall' }); sel = ['a' + (lv.arcs.length - 1)];
+    } else if (tool === 'checkpoint') {
+      lv.circles.push({ p: a, rad: len < 2 ? 7 : round(len, grid || 0.5), k: 'checkpoint' }); sel = ['c' + (lv.circles.length - 1)];
+    } else if (tool === 'arrow') {
+      let an = len < 1 ? -Math.PI / 2 : Math.atan2(b[1] - a[1], b[0] - a[0]); if (snapAng) an = Math.round(an / (15 * D2R)) * 15 * D2R;
+      lv.circles.push({ p: a, rad: 7, k: 'arrow', ang: R4(an) }); sel = ['c' + (lv.circles.length - 1)];
+    } else if (tool === 'zone') {
+      if (len < 2) { pre = null; return; }
+      lv.zone = [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[0], b[0]), Math.max(a[1], b[1])];
+    }
+    commit();
+  }
+
+  /* ---------- keyboard ---------- */
+  addEventListener('keydown', e => {
+    if (!visible || /input|textarea|select/i.test(document.activeElement.tagName)) return;
+    const mod = e.ctrlKey || e.metaKey;
+    if (mod && e.key.toLowerCase() === 'z') { e.preventDefault(); e.shiftKey ? doRedo() : doUndo(); }
+    else if (mod && e.key.toLowerCase() === 'y') { e.preventDefault(); doRedo(); }
+    else if (mod && e.key.toLowerCase() === 'c') { clip = sel.filter(k => k !== 'spawn').map(k => ({ t: parse(k).t, o: JSON.parse(JSON.stringify(obj(k))) })); }
+    else if (mod && e.key.toLowerCase() === 'v') { if (clip) { e.preventDefault(); cloneSel(5, 5, clip); } }
+    else if (mod && e.key.toLowerCase() === 'd') { e.preventDefault(); cloneSel(5, 5); }
+    else if (mod && e.key.toLowerCase() === 'a') { e.preventDefault(); selectAll(); }
+    else if (e.key === 'Delete' || e.key === 'Backspace') { if (sel.length) { e.preventDefault(); begin(); removeKeys(sel.filter(k => k !== 'spawn')); commit(); } }
+    else if (e.key === 'Escape') { sel = []; drag = null; refresh(); }
+    else if (e.key.startsWith('Arrow') && sel.length) {
+      e.preventDefault(); const st = e.shiftKey ? 5 : (grid || 1);
+      begin(); sel.forEach(k => translate(k, e.key === 'ArrowLeft' ? -st : e.key === 'ArrowRight' ? st : 0, e.key === 'ArrowUp' ? -st : e.key === 'ArrowDown' ? st : 0)); commit();
+    } else if (!mod && !e.altKey && /^[1-8]$/.test(e.key) && sel.some(k => k !== 'spawn')) {
+      const segs = sel.some(k => k[0] === 's'), list = segs ? TYPES_SEG : TYPES_CIRC, t = list[+e.key - 1]; if (t) { e.preventDefault(); applyType(t[0]); }
+    } else if (!mod && !e.altKey) {
+      const map = { v: 'select', w: 'wall', x: 'red', y: 'yellow', g: 'ghost', p: 'portal', k: 'key', d: 'door', a: 'arc', c: 'checkpoint', r: 'arrow', s: 'spawn', e: 'erase' };
+      if (map[e.key]) setTool(map[e.key]);
+    }
+  });
+  function selectAll() { sel = lv.segs.map((_, i) => 's' + i).concat(lv.arcs.map((_, i) => 'a' + i), lv.circles.map((_, i) => 'c' + i)); refresh(); }
+
+  /* ---------- drawing ---------- */
+  function segAtT(s, t) { if (!s.move) return [s.a[0], s.a[1], s.b[0], s.b[1]]; return W.segAt({ ax: s.a[0], ay: s.a[1], bx: s.b[0], by: s.b[1], move: s.move }, t, [0, 0, 0, 0]); }
+  function line(x0, y0, x1, y1) { ctx.beginPath(); ctx.moveTo(X(x0), Y(y0)); ctx.lineTo(X(x1), Y(y1)); ctx.stroke(); }
+  function drawSeg(s, g, alpha, hi, m) {
+    const col = s.k === 'door' || s.k === 'portal' ? s.c : KCOL[s.k];
+    ctx.globalAlpha = alpha; ctx.strokeStyle = col; ctx.lineCap = 'butt';
+    ctx.lineWidth = (s.hw || W.HW_KIND[s.k] || 2.53) * 2 * view.s;
+    if (m && (m.ext0 || m.ext1)) { const ex = g[2] - g[0], ey = g[3] - g[1], l = Math.hypot(ex, ey) || 1; g = [g[0] - ex / l * m.ext0, g[1] - ey / l * m.ext0, g[2] + ex / l * m.ext1, g[3] + ey / l * m.ext1]; }
+    if (s.k === 'ghost') ctx.setLineDash([6, 5]);
+    if (s.k === 'portal' && !s.side) { ctx.shadowColor = col; ctx.shadowBlur = 12; }
+    if (hi) { ctx.shadowColor = '#f6c90e'; ctx.shadowBlur = 14; }
+    line(g[0], g[1], g[2], g[3]);
+    if (s.k === 'portal' && s.side) { // little chevrons on the open face
+      ctx.shadowBlur = 0; const ux = g[2] - g[0], uy = g[3] - g[1], l = Math.hypot(ux, uy) || 1, nx = -uy / l * s.side, ny = ux / l * s.side, hw = s.hw || 0.85;
+      ctx.lineWidth = 1.5; ctx.globalAlpha = alpha * 0.8;
+      for (let f = 0.2; f < 0.85; f += 0.3) { const px = g[0] + ux * f + nx * (hw + 1), py = g[1] + uy * f + ny * (hw + 1); line(px - ux / l * 1.5, py - uy / l * 1.5, px + nx * 2, py + ny * 2); line(px + nx * 2, py + ny * 2, px + ux / l * 1.5, py + uy / l * 1.5); }
+    }
+    ctx.setLineDash([]); ctx.shadowBlur = 0; ctx.globalAlpha = 1;
+  }
+  function draw(now) {
+    ctx.setTransform(view.dpr, 0, 0, view.dpr, 0, 0);
+    ctx.fillStyle = '#171717'; ctx.fillRect(0, 0, view.w, view.h);
+    // grid
+    const g = grid || 5, step = g * view.s >= 7 ? g : g * Math.ceil(7 / (g * view.s));
+    ctx.lineWidth = 1;
+    for (let x = Math.ceil(frame[0] / step) * step; x <= frame[2]; x += step) { ctx.strokeStyle = Math.abs(x % 50) < 1e-9 ? '#2c2c2c' : Math.abs(x % 10) < 1e-9 ? '#232323' : '#1d1d1d'; line(x, frame[1], x, frame[3]); }
+    for (let y = Math.ceil(frame[1] / step) * step; y <= frame[3]; y += step) { ctx.strokeStyle = Math.abs(y % 50) < 1e-9 ? '#2c2c2c' : Math.abs(y % 10) < 1e-9 ? '#232323' : '#1d1d1d'; line(frame[0], y, frame[2], y); }
+    // count watermark
+    ctx.fillStyle = '#242424'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    const txt = String(lv.count), fs = Math.min(200 * view.s * 0.53, 100 * view.s * 1.05 / Math.max(1, txt.length * 0.58));
+    ctx.font = `300 ${fs}px Poppins, sans-serif`; ctx.fillText(txt, X(50), Y(100) + fs * 0.1);
+    // zone
+    if (false && lv.zone) { const z = lv.zone; ctx.setLineDash([5, 4]); ctx.strokeStyle = 'rgba(246,201,14,.55)'; ctx.lineWidth = 1.5; ctx.strokeRect(X(z[0]), Y(z[1]), (z[2] - z[0]) * view.s, (z[3] - z[1]) * view.s); ctx.fillStyle = 'rgba(246,201,14,.05)'; ctx.fillRect(X(z[0]), Y(z[1]), (z[2] - z[0]) * view.s, (z[3] - z[1]) * view.s); ctx.setLineDash([]); }
+    const t = clock, selSet = new Set(sel);
+    // links: portal pairs, key -> door
+    const byCol = {};
+    lv.segs.forEach(s => { if (s.k === 'portal') (byCol[s.c] = byCol[s.c] || []).push(s); });
+    ctx.lineWidth = 1.2; ctx.setLineDash([3, 5]);
+    Object.keys(byCol).forEach(c => { const P = byCol[c]; if (P.length === 2) { ctx.strokeStyle = c; ctx.globalAlpha = 0.6; line((P[0].a[0] + P[0].b[0]) / 2, (P[0].a[1] + P[0].b[1]) / 2, (P[1].a[0] + P[1].b[0]) / 2, (P[1].a[1] + P[1].b[1]) / 2); } });
+    lv.circles.forEach(c => { if (c.k !== 'key') return; lv.segs.forEach(s => { if (s.k === 'door' && s.c === c.c) { ctx.strokeStyle = c.c; ctx.globalAlpha = 0.5; line(c.p[0], c.p[1], (s.a[0] + s.b[0]) / 2, (s.a[1] + s.b[1]) / 2); } }); });
+    ctx.setLineDash([]); ctx.globalAlpha = 1;
+    // motion guides
+    lv.segs.forEach(s => {
+      if (!s.move) return;
+      ctx.strokeStyle = 'rgba(77,208,225,.5)'; ctx.lineWidth = 1; ctx.setLineDash([2, 4]);
+      if (s.move.type === 'rot' || s.move.type === 'swing') { // swept area: full circle, or the swing's arc
+        const r = Math.max(dist(s.a[0], s.a[1], s.move.cx, s.move.cy), dist(s.b[0], s.b[1], s.move.cx, s.move.cy)); ctx.beginPath();
+        if (s.move.type === 'rot') ctx.arc(X(s.move.cx), Y(s.move.cy), r * view.s, 0, TAU);
+        else { const far = dist(s.a[0], s.a[1], s.move.cx, s.move.cy) > dist(s.b[0], s.b[1], s.move.cx, s.move.cy) ? s.a : s.b, a0 = Math.atan2(far[1] - s.move.cy, far[0] - s.move.cx); ctx.arc(X(s.move.cx), Y(s.move.cy), r * view.s, a0 - s.move.amp, a0 + s.move.amp); }
+        ctx.stroke();
+      } else { // slide swings both ways; back-and-forth and hop go one way
+        const lo = s.move.type === 'slide' ? -1 : 0;
+        line(s.a[0] + lo * s.move.dx, s.a[1] + lo * s.move.dy, s.a[0] + s.move.dx, s.a[1] + s.move.dy); line(s.b[0] + lo * s.move.dx, s.b[1] + lo * s.move.dy, s.b[0] + s.move.dx, s.b[1] + s.move.dy);
+        ctx.globalAlpha = 0.35; drawSeg(s, [s.a[0] + s.move.dx, s.a[1] + s.move.dy, s.b[0] + s.move.dx, s.b[1] + s.move.dy], 0.3, false); ctx.globalAlpha = 1;
+      }
+      ctx.setLineDash([]);
+    });
+    // segments (rest position solid, animated position as a ghost)
+    const meta = W.segMeta(lv.segs);
+    lv.segs.forEach((s, i) => {
+      const hi = selSet.has('s' + i) || hover === 's' + i;
+      drawSeg(s, [s.a[0], s.a[1], s.b[0], s.b[1]], s.move && animOn ? 0.45 : 1, hi, meta[i]);
+      if (s.move && animOn) drawSeg(s, segAtT(s, t), 1, false);
+    });
+    lv.arcs.forEach((a, i) => {
+      const hi = selSet.has('a' + i) || hover === 'a' + i;
+      ctx.strokeStyle = a.k === 'red' ? '#e8323c' : '#fff'; ctx.lineWidth = (a.k === 'red' ? 2.5 : 5.06) * view.s; ctx.lineCap = 'butt';
+      if (hi) { ctx.shadowColor = '#f6c90e'; ctx.shadowBlur = 14; }
+      ctx.beginPath(); ctx.arc(X(a.c[0]), Y(a.c[1]), a.rad * view.s, a.a0, a.a1, false); ctx.stroke(); ctx.shadowBlur = 0;
+    });
+    lv.circles.forEach((c, i) => {
+      const hi = selSet.has('c' + i) || hover === 'c' + i;
+      if (hi) { ctx.shadowColor = '#f6c90e'; ctx.shadowBlur = 14; }
+      if (c.k === 'checkpoint') {
+        if (c.move) { // hop destination + animated position
+          ctx.setLineDash([3, 4]); ctx.strokeStyle = 'rgba(77,208,225,.6)'; ctx.lineWidth = 1.2;
+          line(c.p[0], c.p[1], c.p[0] + c.move.dx, c.p[1] + c.move.dy);
+          ctx.beginPath(); ctx.arc(X(c.p[0] + c.move.dx), Y(c.p[1] + c.move.dy), c.rad * view.s, 0, TAU); ctx.stroke(); ctx.setLineDash([]);
+        }
+        const q = c.move && animOn ? W.cpAt({ x: c.p[0], y: c.p[1], move: c.move }, clock, [0, 0]) : c.p;
+        ctx.fillStyle = 'rgba(150,150,150,.55)'; ctx.beginPath(); ctx.arc(X(q[0]), Y(q[1]), c.rad * view.s, 0, TAU); ctx.fill();
+      }
+      else if (c.k === 'key') {
+        ctx.strokeStyle = c.c; ctx.lineWidth = Math.max(1.5, view.s * 1.1);
+        ctx.beginPath(); ctx.arc(X(c.p[0] - 2), Y(c.p[1]), 2.4 * view.s, 0, TAU); ctx.stroke();
+        line(c.p[0] + 0.4, c.p[1], c.p[0] + 5, c.p[1]); line(c.p[0] + 4, c.p[1], c.p[0] + 4, c.p[1] + 2);
+      } else if (c.k === 'arrow') {
+        ctx.strokeStyle = '#4dd0e1'; ctx.lineWidth = Math.max(1.2, view.s * 1.2);
+        ctx.beginPath(); ctx.arc(X(c.p[0]), Y(c.p[1]), c.rad * view.s, 0, TAU); ctx.stroke();
+        const ax = Math.cos(c.ang), ay = Math.sin(c.ang), r = c.rad * 0.6;
+        line(c.p[0] - ax * r, c.p[1] - ay * r, c.p[0] + ax * r, c.p[1] + ay * r);
+        line(c.p[0] + ax * r, c.p[1] + ay * r, c.p[0] + ax * r * 0.2 - ay * r * 0.5, c.p[1] + ay * r * 0.2 + ax * r * 0.5);
+        line(c.p[0] + ax * r, c.p[1] + ay * r, c.p[0] + ax * r * 0.2 + ay * r * 0.5, c.p[1] + ay * r * 0.2 - ax * r * 0.5);
+      }
+      ctx.shadowBlur = 0;
+    });
+    // slingshot reach: the ball can be pulled up to maxPull from its anchor (20 units measured)
+    { const pr = (lv.maxPull || W.PULL_MAX) + W.R_BALL; ctx.setLineDash([4, 4]); ctx.strokeStyle = 'rgba(255,255,255,.28)'; ctx.lineWidth = 1.2;
+      ctx.beginPath(); ctx.arc(X(lv.spawn[0]), Y(lv.spawn[1]), pr * view.s, 0, TAU); ctx.stroke(); ctx.setLineDash([]); }
+    // start ball (and its radius) — the ball is 5 units, as measured
+    ctx.fillStyle = '#fff'; if (selSet.has('spawn') || hover === 'spawn') { ctx.shadowColor = '#f6c90e'; ctx.shadowBlur = 14; }
+    ctx.beginPath(); ctx.arc(X(lv.spawn[0]), Y(lv.spawn[1]), W.R_BALL * view.s, 0, TAU); ctx.fill(); ctx.shadowBlur = 0;
+    ctx.fillStyle = '#9a9a9a'; ctx.font = '11px Inter, sans-serif'; ctx.fillText(lv.fixedSpawn ? 'anchor (full pull)' : 'anchor', X(lv.spawn[0]), Y(lv.spawn[1]) + W.R_BALL * view.s + 10);
+    // creation preview
+    if (drag && drag.mode === 'create') {
+      const a = drag.a, b = drag.b;
+      if (SEGK.includes(tool) || tool === 'mover') { drawSeg({ k: tool === 'mover' ? 'wall' : tool, c: tool === 'door' || tool === 'portal' ? color : null }, [a[0], a[1], b[0], b[1]], 0.85, false); lenLabel(a, b); }
+      else if (tool === 'arc') { const r = dist(a[0], a[1], b[0], b[1]), a0 = Math.atan2(b[1] - a[1], b[0] - a[0]); ctx.strokeStyle = '#fff'; ctx.globalAlpha = .8; ctx.lineWidth = 5.06 * view.s; ctx.beginPath(); ctx.arc(X(a[0]), Y(a[1]), r * view.s, a0, a0 + 1.5 * Math.PI); ctx.stroke(); ctx.globalAlpha = 1; }
+      else if (tool === 'zone') { ctx.setLineDash([5, 4]); ctx.strokeStyle = '#f6c90e'; ctx.lineWidth = 1.5; ctx.strokeRect(X(Math.min(a[0], b[0])), Y(Math.min(a[1], b[1])), Math.abs(b[0] - a[0]) * view.s, Math.abs(b[1] - a[1]) * view.s); ctx.setLineDash([]); }
+      else if (tool === 'checkpoint') { ctx.fillStyle = 'rgba(150,150,150,.4)'; ctx.beginPath(); ctx.arc(X(a[0]), Y(a[1]), Math.max(7, dist(a[0], a[1], b[0], b[1])) * view.s, 0, TAU); ctx.fill(); }
+      else if (tool === 'arrow') { ctx.strokeStyle = '#4dd0e1'; ctx.lineWidth = 2; line(a[0], a[1], b[0], b[1]); }
+    }
+    if (drag && drag.mode === 'marquee') { ctx.strokeStyle = '#f6c90e'; ctx.setLineDash([4, 3]); ctx.lineWidth = 1; ctx.fillStyle = 'rgba(246,201,14,.06)'; const x0 = Math.min(drag.x0, drag.x1), y0 = Math.min(drag.y0, drag.y1), w = Math.abs(drag.x1 - drag.x0), h = Math.abs(drag.y1 - drag.y0); ctx.fillRect(X(x0), Y(y0), w * view.s, h * view.s); ctx.strokeRect(X(x0), Y(y0), w * view.s, h * view.s); ctx.setLineDash([]); }
+    // handles
+    handles().forEach(h => { ctx.fillStyle = h.kind === 'piv' ? '#4dd0e1' : h.kind === 'mv' ? '#4dd0e1' : '#fff'; ctx.strokeStyle = '#f6c90e'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(X(h.x), Y(h.y), 7, 0, TAU); ctx.fill(); ctx.stroke(); });
+    if (drag && drag.mode === 'handle' && (drag.h.id === 'a' || drag.h.id === 'b')) { const o = obj(drag.k); lenLabel(o.a, o.b); }
+    if (snapMark) { ctx.strokeStyle = '#4dd0e1'; ctx.lineWidth = 2; ctx.strokeRect(X(snapMark[0]) - 6, Y(snapMark[1]) - 6, 12, 12); }
+  }
+  function lenLabel(a, b) {
+    const L = dist(a[0], a[1], b[0], b[1]), an = Math.atan2(b[1] - a[1], b[0] - a[0]) / D2R;
+    const t = `${L.toFixed(1)} · ${(((-an) % 360) + 360) % 360 | 0}°`;
+    ctx.font = '600 12px Inter, sans-serif'; const w = ctx.measureText(t).width + 12, x = X((a[0] + b[0]) / 2), y = Y((a[1] + b[1]) / 2) - 18;
+    ctx.fillStyle = 'rgba(0,0,0,.75)'; ctx.fillRect(x - w / 2, y - 10, w, 20); ctx.fillStyle = '#fff'; ctx.fillText(t, x, y);
+  }
+  function loop(now) {
+    const dt = Math.min(0.05, (now - lastT) / 1000); lastT = now;
+    if (visible) { if (animOn) clock += dt; draw(now); }
+    requestAnimationFrame(loop);
+  }
+
+  /* ---------- tools UI ---------- */
+  function renderTools() {
+    $('tools').innerHTML = TOOLS.map(([id, label, svg]) => `<button class="tool${id === tool ? ' on' : ''}" data-t="${id}" title="${label}">${svg}<span>${label}</span></button>`).join('');
+    [...$('tools').children].forEach(b => b.onclick = () => setTool(b.dataset.t));
+    $('ehint').textContent = TOOLS.find(t => t[0] === tool)[3];
+  }
+  function setTool(t) {
+    tool = t;
+    // keep portal colours and door/key colours apart so links stay readable
+    const portalC = new Set(lv.segs.filter(q => q.k === 'portal').map(q => q.c));
+    const lockC = new Set(lv.segs.filter(q => q.k === 'door').map(q => q.c).concat(lv.circles.filter(q => q.k === 'key').map(q => q.c)));
+    if (t === 'portal' && lockC.has(color) || t === 'portal' && !portalC.size && color === PAL[0]) {
+      const half = [...portalC].find(c => lv.segs.filter(q => q.k === 'portal' && q.c === c).length === 1 && !lockC.has(c));
+      color = half || freeColor(new Set([...portalC, ...lockC, PAL[0]]));
+    }
+    if ((t === 'door' || t === 'key') && portalC.has(color)) color = freeColor(new Set([...portalC]));
+    renderTools(); refresh();
+  }
+
+  /* ---------- inspector ---------- */
+  const num = (id, v, step, label, extra) => `<div class="row"><label for="${id}">${label}</label><input type="number" id="${id}" value="${+(+v).toFixed(4)}" step="${step}" inputmode="decimal" ${extra || ''}></div>`;
+  const pair = (id, v, label, step) => `<div class="row2"><label>${label}</label><input type="number" id="${id}x" value="${+(+v[0]).toFixed(3)}" step="${step || 0.5}" inputmode="decimal" aria-label="${label} x"><input type="number" id="${id}y" value="${+(+v[1]).toFixed(3)}" step="${step || 0.5}" inputmode="decimal" aria-label="${label} y"></div>`;
+  const sw = (cur) => `<div class="row"><label>Colour</label><div class="swatches" id="iSw">${PAL.map(c => `<button data-c="${c}" style="background:${c}" class="${c === cur ? 'on' : ''}" aria-label="colour ${c}"></button>`).join('')}</div></div>`;
+  function colorBar() {
+    return `<h2>Tool colour</h2><div class="swatches" id="tSw">${PAL.map(c => `<button data-c="${c}" style="background:${c}" class="${c === color ? 'on' : ''}" aria-label="colour ${c}"></button>`).join('')}</div>
+      <p class="note" style="margin:8px 0 0">Doors open when the key of the same colour is collected. Two portal ends of the same colour are linked.</p>`;
+  }
+  function renderInspector() {
+    const el = $('insp'); let h = '';
+    if (!sel.length) {
+      h = `<h2>Inspector</h2><p class="note" style="margin:0 0 10px">Nothing selected. ${tool === 'select' ? 'Tap an object, or drag across empty space to select several.' : 'Pick the Select tool to edit objects.'}</p>`;
+      if (['door', 'key', 'portal'].includes(tool)) h += colorBar();
+      h += `<h3>Shortcuts</h3><p class="note" style="margin:0">V select · W wall · X exit · Y brick · G ghost · D door · K key · P portal · A arc · C checkpoint · R arrow · S anchor · E erase · 1–8 change the type of the selection · Ctrl+Z/Y undo/redo · Ctrl+D duplicate · Ctrl+C/V copy/paste · arrows nudge (Shift ×5) · Alt-drag to clone.</p>`;
+    } else if (sel.length > 1) {
+      h = `<h2>${sel.length} objects</h2><div class="acts2">
+        <button class="mini" data-a="mh">Mirror ↔</button><button class="mini" data-a="mv">Mirror ↕</button><button class="mini" data-a="r90">Rotate 90°</button>
+        <button class="mini" data-a="dup">Duplicate</button><button class="mini" data-a="del">Delete</button></div>
+`;
+      const ss = sel.filter(q => q[0] === 's').map(obj), cs = sel.filter(q => q[0] === 'c').map(obj);
+      if (ss.length) { const ty = new Set(ss.map(typeOfSeg)); h += `<h3>Type of the ${ss.length} wall part${ss.length > 1 ? 's' : ''}</h3>` + typeChips(ty.size === 1 ? [...ty][0] : '', TYPES_SEG); }
+      else if (cs.length) { const ty = new Set(cs.map(c => c.k)); h += `<h3>Type</h3>` + typeChips(ty.size === 1 ? [...ty][0] : '', TYPES_CIRC); }
+    } else {
+      const k = sel[0], p = parse(k), o = obj(k);
+      if (p.t === 's') {
+        const L = dist(o.a[0], o.a[1], o.b[0], o.b[1]);
+        h = `<h2>${{ wall: 'Wall', red: 'Exit', yellow: 'Yellow brick', ghost: 'Ghost wall', pink: 'Pink target', door: 'Door', portal: o.side ? 'Portal pad' : 'Portal line' }[o.k]}</h2>
+          ${typeChips(typeOfSeg(o), TYPES_SEG)}
+          ${o.k === 'door' || o.k === 'portal' ? sw(o.c) : ''}
+          ${o.k === 'portal' && o.side ? '<div class="acts2"><button class="mini" data-a="flipSide">Flip open side</button></div><p class="note" style="margin:4px 0 8px">Like the game: the ball touching the coloured face comes out of the other pad of the same colour, turned with it. Put a wall block behind it.</p>' : o.k === 'portal' ? '<p class="note" style="margin:4px 0 8px">A line portal: the ball passes through it and comes out of the other line of the same colour.</p>' : ''}
+          <div class="row"><label for="iHw">Thickness</label><input type="number" id="iHw" step="0.1" min="0.4" value="${(((o.hw || W.HW_KIND[o.k] || 2.53) * 2).toFixed(2))}" inputmode="decimal"><button class="mini" data-a="hwReset" title="Default thickness" ${o.hw ? '' : 'disabled'}>Default</button></div>
+          ${pair('iA', o.a, 'End A')}${pair('iB', o.b, 'End B')}
+          <p class="note" style="margin:2px 0 0">Length ${L.toFixed(2)} · angle ${((((-Math.atan2(o.b[1] - o.a[1], o.b[0] - o.a[0]) / D2R) % 360) + 360) % 360).toFixed(1)}°</p>
+          <h3>Motion</h3>
+          <div class="tchips" role="group" aria-label="Motion">${MOTIONS.map(m => `<button class="tchip${(o.move ? o.move.type : '') === m[0] ? ' on' : ''}" data-mv="${m[0]}" title="${m[2]}">${m[1]}</button>`).join('')}</div>`;
+        const mv = o.move;
+        if (mv && mv.type === 'slide') h += pair('iSl', [mv.dx, mv.dy], 'Travel ±') + num('iPer', mv.period, 0.1, 'Period (s)', 'min="0.2"') + num('iPh', mv.ph || 0, 0.1, 'Phase (rad)');
+        if (mv && mv.type === 'linear') h += pair('iSl', [mv.dx, mv.dy], 'Travel') + num('iPer', mv.period, 0.1, 'There and back (s)', 'min="0.2"') + num('iPh', mv.ph || 0, 0.1, 'Phase (rad)');
+        if (mv && mv.type === 'hop') h += pair('iSl', [mv.dx, mv.dy], 'Hop by') + num('iDw2', mv.dwell, 0.05, 'Wait (s)', 'min="0.05"') + num('iTr2', mv.travel, 0.05, 'Slide (s)', 'min="0.05"') + num('iPh', mv.ph || 0, 0.1, 'Phase (rad)');
+        if (mv && mv.type === 'rot') h += pair('iPv', [mv.cx, mv.cy], 'Pivot') + num('iW', mv.w, 0.1, 'Speed (rad/s)') + num('iPh', mv.ph || 0, 0.1, 'Phase (rad)') + `<div class="acts2"><button class="mini" data-a="pivmid">Pivot at middle</button><button class="mini" data-a="pivA">Pivot at end A</button></div>`;
+        if (mv && mv.type === 'swing') h += pair('iPv', [mv.cx, mv.cy], 'Pivot') + num('iAmp', Math.round(mv.amp / D2R), 1, 'Swing ± (deg)', 'min="1" max="180"') + num('iPer', mv.period, 0.1, 'Period (s)', 'min="0.2"') + num('iPh', mv.ph || 0, 0.1, 'Phase (rad)') + `<div class="acts2"><button class="mini" data-a="pivmid">Pivot at middle</button><button class="mini" data-a="pivA">Pivot at end A</button></div>`;
+        if (mv) h += `<p class="note" style="margin:4px 0 8px">Drag the cyan handle to set ${mv.type === 'rot' || mv.type === 'swing' ? 'the pivot' : 'how far it travels'}. The ball bounces off it as seen from the moving wall, so a wall moving into the ball changes the bounce angle (the ball keeps its speed). If the ball gets pinched against a fixed wall, the moving wall passes over it.</p>`;
+        h += `<div class="acts2" style="margin-top:12px"><button class="mini" data-a="swap">Swap ends</button><button class="mini" data-a="dup">Duplicate</button><button class="mini" data-a="mh">Mirror ↔</button><button class="mini" data-a="r90">Rotate 90°</button><button class="mini" data-a="del">Delete</button></div>`;
+      } else if (p.t === 'a') {
+        h = `<h2>Arc</h2><div class="row"><label for="iAk">Kind</label><select id="iAk"><option ${o.k !== 'red' ? 'selected' : ''}>wall</option><option ${o.k === 'red' ? 'selected' : ''}>red</option></select></div>
+          ${pair('iC', o.c, 'Centre')}${num('iR', o.rad, 0.5, 'Radius', 'min="1"')}${num('iA0', o.a0 / D2R, 5, 'Start (°)')}${num('iA1', o.a1 / D2R, 5, 'End (°)')}
+          <div class="acts2"><button class="mini" data-a="full">Full circle</button><button class="mini" data-a="flipArc">Flip opening</button><button class="mini" data-a="dup">Duplicate</button><button class="mini" data-a="del">Delete</button></div>`;
+      } else if (p.t === 'c') {
+        h = `<h2>${{ checkpoint: 'Checkpoint', key: 'Key', arrow: 'Arrow pad' }[o.k]}</h2>${typeChips(o.k, TYPES_CIRC)}${pair('iP', o.p, 'Position')}`;
+        if (o.k === 'checkpoint') {
+          h += num('iCr', o.rad, 0.5, 'Radius', 'min="1"');
+          h += `<h3>Motion</h3><div class="row"><label for="iHop">Type</label><select id="iHop"><option value="">Stays put</option><option value="hop" ${o.move ? 'selected' : ''}>Hops between two spots</option></select></div>`;
+          if (o.move) h += pair('iHd', [o.move.dx, o.move.dy], 'Hop by') + num('iDw', o.move.dwell, 0.05, 'Wait (s)', 'min="0.1"') + num('iTr', o.move.travel, 0.01, 'Slide (s)', 'min="0.02"');
+          h += '<p class="note" style="margin:6px 0 0">Catches the ball and stops it at its centre; the player throws again from here (measured from the game). A hopping checkpoint carries the ball with it.</p>';
+        }
+        if (o.k === 'key') h += sw(o.c);
+        if (o.k === 'arrow') h += num('iAng', o.ang / D2R, 15, 'Sends ball (°)') + num('iCr', o.rad, 0.5, 'Radius', 'min="2"');
+        h += `<div class="acts2"><button class="mini" data-a="dup">Duplicate</button><button class="mini" data-a="del">Delete</button></div>`;
+      } else {
+        h = `<h2>Ball anchor</h2>${pair('iS', lv.spawn, 'Position')}<p class="note">Like the game, the ball can only be pulled back up to ${lv.maxPull || W.PULL_MAX} units from here (the dashed circle); it launches back through the anchor.</p>`;
+      }
+    }
+    el.innerHTML = h;
+    bindInspector();
+  }
+  function bindInspector() {
+    const el = $('insp'), k = sel[0], o = k && obj(k);
+    const on = (id, fn) => { const i = $(id); if (!i) return; i.onfocus = begin; i.oninput = () => { begin(); fn(i); }; i.onchange = () => { fn(i); commit(); }; };
+    const v = i => { const x = parseFloat(i.value); return isFinite(x) ? x : 0; };
+    if (o && sel.length === 1) {
+      on('iKind', i => { o.k = i.value; if ((o.k === 'door' || o.k === 'portal') && !o.c) o.c = color; if (!(o.k === 'door' || o.k === 'portal')) delete o.c; renderInspectorSoon(); });
+      on('iAx', i => { o.a[0] = v(i); delete o.e0; }); on('iAy', i => { o.a[1] = v(i); delete o.e0; }); on('iBx', i => { o.b[0] = v(i); delete o.e1; }); on('iBy', i => { o.b[1] = v(i); delete o.e1; });
+      el.querySelectorAll('[data-mv]').forEach(b => b.onclick = () => { begin(); const ty = b.dataset.mv, mx = (o.a[0] + o.b[0]) / 2, my = (o.a[1] + o.b[1]) / 2, ux = o.b[0] - o.a[0], uy = o.b[1] - o.a[1], l = Math.hypot(ux, uy) || 1;
+        if (!ty) delete o.move; else if (ty === 'slide') o.move = { type: 'slide', dx: 20, dy: 0, period: 2.4 }; else if (ty === 'linear') o.move = { type: 'linear', dx: R4(ux / l * 25), dy: R4(uy / l * 25), period: 3 };
+        else if (ty === 'hop') o.move = { type: 'hop', dx: R4(-uy / l * 30), dy: R4(ux / l * 30), dwell: 1.2, travel: 0.5 }; else if (ty === 'rot') o.move = { type: 'rot', cx: mx, cy: my, w: 1.2 }; else o.move = { type: 'swing', cx: o.a[0], cy: o.a[1], amp: 0.6, period: 2.6 };
+        commit(); });
+      on('iDw2', i => o.move.dwell = Math.max(0.05, v(i))); on('iTr2', i => o.move.travel = Math.max(0.05, v(i))); on('iAmp', i => o.move.amp = Math.max(1, Math.min(180, v(i))) * D2R);
+      on('iSlx', i => o.move.dx = v(i)); on('iSly', i => o.move.dy = v(i)); on('iPer', i => o.move.period = Math.max(0.1, v(i))); on('iPh', i => o.move.ph = v(i));
+      on('iPvx', i => o.move.cx = v(i)); on('iPvy', i => o.move.cy = v(i)); on('iW', i => o.move.w = v(i) || 0.01);
+      on('iAk', i => o.k = i.value); on('iCx', i => o.c[0] = v(i)); on('iCy', i => o.c[1] = v(i)); on('iR', i => o.rad = Math.max(1, v(i)));
+      on('iA0', i => o.a0 = v(i) * D2R); on('iA1', i => o.a1 = v(i) * D2R);
+      on('iHop', i => { if (i.value) o.move = { type: 'hop', dx: 50, dy: 0, dwell: 2.05, travel: 0.13 }; else delete o.move; renderInspectorSoon(); });
+      on('iHdx', i => o.move.dx = v(i)); on('iHdy', i => o.move.dy = v(i)); on('iDw', i => o.move.dwell = Math.max(0.1, v(i))); on('iTr', i => o.move.travel = Math.max(0.02, v(i)));
+      on('iPx', i => o.p[0] = v(i)); on('iPy', i => o.p[1] = v(i)); on('iCr', i => o.rad = Math.max(1, v(i))); on('iAng', i => o.ang = v(i) * D2R);
+      on('iSx', i => lv.spawn[0] = v(i)); on('iSy', i => lv.spawn[1] = v(i));
+      const sws = $('iSw'); if (sws) [...sws.children].forEach(b => b.onclick = () => { begin(); o.c = b.dataset.c; color = b.dataset.c; commit(); });
+    }
+    const tsw = $('tSw'); if (tsw) [...tsw.children].forEach(b => b.onclick = () => { color = b.dataset.c; renderTools(); renderInspector(); });
+    el.querySelectorAll('[data-ty]').forEach(b => b.onclick = () => applyType(b.dataset.ty));
+    on('iHw', i => { const v2 = Math.max(0.4, v(i)) / 2; if (Math.abs(v2 - (W.HW_KIND[o.k] || 2.53)) < 0.005 && !(o.k === 'portal' && o.side)) delete o.hw; else o.hw = Math.round(v2 * 1000) / 1000; });
+    on('iKindAll', i => { if (!i.value) return; sel.forEach(q => { if (q[0] === 's') { const s = obj(q); s.k = i.value; if ((s.k === 'door' || s.k === 'portal') && !s.c) s.c = color; } }); });
+    el.querySelectorAll('[data-a]').forEach(b => b.onclick = () => action(b.dataset.a));
+  }
+  function applyType(ty) {
+    begin();
+    sel.forEach(q => { const o = obj(q); if (!o) return; if (q[0] === 's' && TYPES_SEG.some(t => t[0] === ty)) setSegType(lv, o, ty); else if (q[0] === 'c' && TYPES_CIRC.some(t => t[0] === ty)) setCircType(o, ty); else if (q[0] === 'a' && (ty === 'wall' || ty === 'red')) o.k = ty; });
+    commit(); toast('Changed to ' + ([...TYPES_SEG, ...TYPES_CIRC].find(t => t[0] === ty) || [0, ty])[1]);
+  }
+  let soon = 0; function renderInspectorSoon() { clearTimeout(soon); soon = setTimeout(renderInspector, 0); }
+  function action(a) {
+    const k = sel[0], o = k && obj(k);
+    if (a === 'del') { begin(); removeKeys(sel.filter(q => q !== 'spawn')); commit(); return; }
+    if (a === 'flipSide' && o) { begin(); o.side = -(o.side || 1); commit(); return; }
+    if (a === 'hwReset' && o) { begin(); if (o.k === 'portal' && o.side) o.hw = 0.85; else delete o.hw; commit(); return; }
+    if (a === 'dup') { cloneSel(5, 5); return; }
+    if (a === 'mh') return mirror('h'); if (a === 'mv') return mirror('v'); if (a === 'r90') return rotate90();
+    begin();
+    if (a === 'swap') { const t = o.a; o.a = o.b; o.b = t; }
+    if (a === 'pivmid') { o.move.cx = (o.a[0] + o.b[0]) / 2; o.move.cy = (o.a[1] + o.b[1]) / 2; }
+    if (a === 'pivA') { o.move.cx = o.a[0]; o.move.cy = o.a[1]; }
+    if (a === 'full') { o.a0 = 0; o.a1 = R4(TAU - 1e-6); }
+    if (a === 'flipArc') { const t = o.a0; o.a0 = o.a1; o.a1 = t; }
+    commit();
+  }
+
+  /* ---------- level settings ---------- */
+  function renderLevel() {
+    $('lName').value = lv.name || ''; $('lCount').value = lv.count; $('lFixed').checked = !!lv.fixedSpawn;
+    $('lPull').value = lv.maxPull || W.PULL_MAX;
+  }
+  $('lName').oninput = e => { begin(); lv.name = e.target.value; }; $('lName').onchange = commit;
+  $('lCount').oninput = e => { begin(); lv.count = Math.max(0, parseInt(e.target.value || '0', 10)); }; $('lCount').onchange = commit;
+  $('lFixed').onchange = e => { begin(); lv.fixedSpawn = e.target.checked || undefined; commit(); };
+  $('lPull').oninput = e => { begin(); const v = parseFloat(e.target.value); if (v > 0 && v !== W.PULL_MAX) lv.maxPull = v; else delete lv.maxPull; }; $('lPull').onchange = commit;
+  $('lTpl').onchange = e => { if (!e.target.value) return; begin(); lv = norm(tpl(e.target.value)); sel = []; libId = null; commit(); fit(); e.target.value = ''; };
+
+  /* ---------- validation ---------- */
+  function validate() {
+    const out = [], add = (lvl, msg) => out.push([lvl, msg]);
+    const reds = lv.segs.filter(s => s.k === 'red').length + lv.arcs.filter(a => a.k === 'red').length;
+    if (!reds) add('err', 'No red exit — the level can never be won.');
+    const pc = {}; lv.segs.forEach(s => { if (s.k === 'portal') pc[s.c] = (pc[s.c] || 0) + 1; });
+    Object.keys(pc).forEach(c => { if (pc[c] !== 2) add('err', `Portal colour <b style="color:${c}">●</b> has ${pc[c]} end${pc[c] === 1 ? '' : 's'} — it needs exactly 2.`); });
+    const doors = new Set(lv.segs.filter(s => s.k === 'door').map(s => s.c)), keys = new Set(lv.circles.filter(c => c.k === 'key').map(c => c.c));
+    doors.forEach(c => { if (!keys.has(c)) add('warn', `Door <b style="color:${c}">●</b> has no key — it never opens.`); });
+    keys.forEach(c => { if (!doors.has(c)) add('warn', `Key <b style="color:${c}">●</b> opens no door.`); });
+    // moving walls: warn where one comes closer than the ball's width to a fixed wall (the ball can get pinched)
+    const segDist = (p, q) => { // distance between two segments [ax,ay,bx,by]
+      const pd = (px, py, s) => { const ux = s[2] - s[0], uy = s[3] - s[1], l2 = ux * ux + uy * uy || 1, t = Math.max(0, Math.min(1, ((px - s[0]) * ux + (py - s[1]) * uy) / l2)); return Math.hypot(px - s[0] - ux * t, py - s[1] - uy * t); };
+      const cr = (a, b, c) => (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
+      const A = [p[0], p[1]], B = [p[2], p[3]], C = [q[0], q[1]], D = [q[2], q[3]];
+      if (cr(A, B, C) * cr(A, B, D) < 0 && cr(C, D, A) * cr(C, D, B) < 0) return 0;
+      return Math.min(pd(p[0], p[1], q), pd(p[2], p[3], q), pd(q[0], q[1], p), pd(q[2], q[3], p)); };
+    lv.segs.forEach((m, i) => {
+      if (!m.move) return; let worst = 1e9; const P = W.motionPeriod(m.move);
+      for (let k = 0; k < 48; k++) { const g = segAtT(m, P * k / 48);
+        lv.segs.forEach(o => { if (o.move || o.k === 'ghost' || o.k === 'portal') return; const d = segDist(g, [o.a[0], o.a[1], o.b[0], o.b[1]]) - (m.hw || W.HW_KIND[m.k] || 2.53) - (o.hw || W.HW_KIND[o.k] || 2.53); worst = Math.min(worst, d); }); }
+      if (worst < 10) add('warn', `A moving wall comes within ${Math.max(0, worst).toFixed(1)} units of a fixed wall (the ball is 10 wide): the ball can get pinched there, and the moving wall then passes over it.`);
+    });
+    let L = null;
+    try { L = W.prep(lv); } catch (e) { add('err', 'Level could not be built: ' + e.message); }
+    if (L) {
+      if (!W.validPos(L, lv.spawn[0], lv.spawn[1])) add('err', 'The anchor overlaps a wall or sits outside the box.');
+      const Rc = L.reach; let leak = false;
+      const portals = lv.segs.filter(s => s.k === 'portal');
+      for (const id of Rc.cells) {
+        const cx = id % Rc.W, cy = (id / Rc.W) | 0;
+        if (!(cx <= 1 || cy <= 1 || cx >= Rc.W - 2 || cy >= Rc.H - 2)) continue;
+        const wx = L.bounds[0] + cx * Rc.step, wy = L.bounds[1] + cy * Rc.step;
+        if (portals.some(s => dSeg(wx, wy, s.a, s.b) < 8)) continue; // portal ends on the rim are fine
+        leak = true; break;
+      }
+      if (leak) add('warn', 'The start area touches the outer edge — there may be a gap other than the exit.');
+      let free = 0; const N = 72, mp = L.maxPull;
+      for (let k = 0; k < N; k++) if (W.maxPullAlong(L, k / N * TAU, mp) >= mp - 1e-6) free++;
+      if (free === 0) add('warn', 'Walls block a full pull in every direction from the anchor.');
+      else add('ok', `Full ${mp}-unit pull possible in ${Math.round(free / N * 100)}% of directions${lv.fixedSpawn ? ' (full pull only: the solver searches the angle alone)' : ''}.`);
+      const need = []; if (L.nCp) need.push(L.nCp + ' checkpoint' + (L.nCp > 1 ? 's' : '')); if (L.nPink) need.push(L.nPink + ' pink wall' + (L.nPink > 1 ? 's' : ''));
+      if (need.length) add('ok', 'The exit opens only after ' + need.join(' and ') + '.' + (L.nCp ? ' Each checkpoint catches the ball and gives the player another throw.' : ''));
+      if (L.hasMoving) add('ok', `Moving parts repeat every ${L.period.toFixed(2)} s — the solver also searches launch timing.`);
+      if (lv.count > 300) add('warn', `${lv.count} bounces — expect the solver to take a while.`);
+    }
+    $('val').innerHTML = out.map(([l, m]) => `<li class="${l}"><i></i><span>${m}</span></li>`).join('') || '<li class="ok"><i></i><span>Looks good.</span></li>';
+    return !out.some(o => o[0] === 'err');
+  }
+
+  /* ---------- library ---------- */
+  const LIBK = 'walls.myLevels';
+  const libGet = () => { try { return JSON.parse(localStorage.getItem(LIBK) || '[]'); } catch (e) { return []; } };
+  const libPut = a => { try { localStorage.setItem(LIBK, JSON.stringify(a)); } catch (e) { $('eJsonMsg').textContent = 'Browser storage is unavailable here.'; } if (window.WALLS_APP) WALLS_APP.refreshChips(); };
+  function renderLib() {
+    const a = libGet();
+    $('lib').innerHTML = a.length ? a.map((e, i) => `<div><span></span><small>${e.lv.count}</small><button class="mini" data-l="${i}">Open</button><button class="mini" data-d="${i}">Delete</button></div>`).join('') : '<p class="note" style="margin:0">Saved levels live in this browser and also show up in the Play tab.</p>';
+    [...$('lib').querySelectorAll('div > span')].forEach((s, i) => { s.textContent = (a[i].id === libId ? '● ' : '') + (a[i].lv.name || 'Untitled'); });
+    $('lib').querySelectorAll('[data-l]').forEach(b => b.onclick = () => { const e = libGet()[+b.dataset.l]; libId = e.id; sel = []; setLevel(e.lv); persist(); });
+    $('lib').querySelectorAll('[data-d]').forEach(b => b.onclick = () => {
+      if (b.dataset.sure) { const a2 = libGet(); const e = a2.splice(+b.dataset.d, 1)[0]; if (e && e.id === libId) libId = null; libPut(a2); renderLib(); }
+      else { b.dataset.sure = 1; b.textContent = 'Sure?'; b.style.color = 'var(--red)'; }
+    });
+  }
+  function save(asNew) {
+    const a = libGet(); const copy = JSON.parse(JSON.stringify(lv));
+    if (!asNew && libId) { const i = a.findIndex(e => e.id === libId); if (i >= 0) { a[i].lv = copy; a[i].t = Date.now(); libPut(a); renderLib(); toast('Saved'); return; } }
+    libId = 'L' + Date.now().toString(36); a.push({ id: libId, lv: copy, t: Date.now() }); libPut(a); renderLib(); persist(); toast('Saved to My levels');
+  }
+  $('libSave').onclick = () => save(false); $('libSaveNew').onclick = () => save(true);
+  function toast(m) { const t = $('etoast'); if (!t) return; t.textContent = m; t.classList.add('show'); setTimeout(() => t.classList.remove('show'), 1400); }
+
+  /* ---------- import / export ---------- */
+  $('eCopy').onclick = async () => { try { await navigator.clipboard.writeText($('eJson').value); $('eJsonMsg').textContent = 'Copied.'; } catch (e) { $('eJson').select(); $('eJsonMsg').textContent = 'Select-all done — copy manually.'; } };
+  $('eImport').onclick = () => { try { const l = JSON.parse($('eJson').value); W.prep(l); begin(); lv = norm(l); sel = []; commit(); fit(); $('eJsonMsg').textContent = 'Loaded.'; } catch (e) { $('eJsonMsg').textContent = 'Error: ' + e.message; } };
+
+  /* ---------- toolbar ---------- */
+  $('eUndo').onclick = doUndo; $('eRedo').onclick = doRedo;
+  $('eMulti').onclick = () => { multi = !multi; $('eMulti').classList.toggle('on', multi); };
+  $('eAll').onclick = () => { setTool('select'); selectAll(); };
+  $('eDup').onclick = () => cloneSel(5, 5);
+  $('eDel').onclick = () => { begin(); removeKeys(sel.filter(k => k !== 'spawn')); commit(); };
+  $('eGrid').onchange = e => { grid = +e.target.value; };
+  const tog = (id, fn) => $(id).onclick = () => { $(id).classList.toggle('on'); fn($(id).classList.contains('on')); };
+  tog('eSnapPt', v => snapPt = v); tog('eSnapAng', v => snapAng = v); tog('eAnim', v => animOn = v);
+  $('ePlay').onclick = () => { if (!validate()) { toast('Fix the red checks first'); return; } WALLS_APP.play(JSON.parse(JSON.stringify(lv)), false); };
+  $('eSolve').onclick = () => { if (!validate()) { toast('Fix the red checks first'); return; } WALLS_APP.play(JSON.parse(JSON.stringify(lv)), true); };
+
+  function refresh() {
+    renderInspector(); renderLevel(); validate();
+    $('eJson').value = JSON.stringify(lv, null, 1);
+    $('eUndo').disabled = !undo.length; $('eRedo').disabled = !redo.length;
+    $('eDup').disabled = $('eDel').disabled = !sel.filter(k => k !== 'spawn').length;
+    if (window.claude && claude.hot) claude.hot.snapshot && 0;
+  }
+
+
+  /* ---------- screenshot import ---------- */
+  let imp = null;
+  const GLYPHS = JSON.parse(document.getElementById('i2m-glyphs').textContent).map(g => ({ d: g.d, aspect: g.a, f: [...g.f].map(ch => parseInt(ch, 36) / 35), care: [...g.c].map(Number) }));
+  function importFile(file) {
+    if (!file || !/^image\//.test(file.type)) { $('impRep').innerHTML = '<li class="err"><i></i><span>That is not an image.</span></li>'; $('impOut').hidden = false; return; }
+    const url = URL.createObjectURL(file), img = new Image();
+    img.onload = () => {
+      const k = Math.min(1, 1300 / Math.max(img.width, img.height)), w = Math.round(img.width * k), h = Math.round(img.height * k);
+      const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'); g.drawImage(img, 0, 0, w, h);
+      const data = g.getImageData(0, 0, w, h).data;
+      $('impRep').innerHTML = '<li><i></i><span>Reading the level…</span></li>'; $('impOut').hidden = false;
+      setTimeout(() => {
+        let r; try { r = WALLS_I2M.detect(data, w, h, { templates: GLYPHS, name: (file.name || 'Imported').replace(/\.[a-z]+$/i, '') }); } catch (err) { r = { error: err.message }; }
+        URL.revokeObjectURL(url);
+        if (r.error) { $('impRep').innerHTML = `<li class="err"><i></i><span>${esc(r.error)}</span></li>`; return; }
+        imp = { r, c, pick: null };
+        drawImport(); reportImport(); renderImpType();
+      }, 30);
+    };
+    img.onerror = () => { $('impRep').innerHTML = '<li class="err"><i></i><span>Could not read that image.</span></li>'; $('impOut').hidden = false; };
+    img.src = url;
+  }
+  const esc = t => String(t).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+  function drawImport() {
+    const { r, c } = imp, cvs = $('impCv'), dpr = Math.min(2, devicePixelRatio || 1), W = cvs.clientWidth || 300, s = W / c.width, H = Math.round(c.height * s);
+    cvs.width = W * dpr; cvs.height = H * dpr; cvs.style.height = H + 'px';
+    const g = cvs.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.globalAlpha = 0.45; g.drawImage(c, 0, 0, W, H); g.globalAlpha = 1;
+    const d = r.debug, P = p => [((p[0] + d.origin[0]) * d.sx - 0.5) * s, ((p[1] + d.origin[1]) * d.sy - 0.5) * s];
+    const col = { wall: '#4dd0e1', red: '#e8323c', yellow: '#ffd60a', ghost: '#ff4fff', pink: '#ff4fc8', door: '#ff9800' };
+    g.lineWidth = 2.5; g.lineCap = 'round';
+    const pk = imp.pick;
+    if (pk) { g.save(); g.strokeStyle = 'rgba(246,201,14,.55)'; g.lineWidth = 12; g.lineCap = 'round'; g.beginPath();
+      if (pk.t === 's') { const q = r.level.segs[pk.i], a = P(q.a), b = P(q.b); g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1]); } else { const q = r.level.circles[pk.i], c0 = P(q.p); g.arc(c0[0], c0[1], q.rad * d.sx * s + 4, 0, 7); }
+      g.stroke(); g.restore(); }
+    imp.P = P;
+    r.level.segs.forEach(q => { const a = P(q.a), b = P(q.b); g.strokeStyle = q.c || col[q.k] || '#fff'; g.setLineDash(q.k === 'ghost' ? [5, 4] : []); g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1]); g.stroke(); g.fillStyle = '#7cd65a'; [a, b].forEach(p => { g.beginPath(); g.arc(p[0], p[1], 2.5, 0, 7); g.fill(); }); });
+    g.setLineDash([]);
+    r.level.arcs.forEach(a => { const c0 = P(a.c); g.strokeStyle = a.k === 'red' ? '#e8323c' : '#4dd0e1'; g.beginPath(); g.ellipse(c0[0], c0[1], a.rad * d.sx * s, a.rad * d.sy * s, 0, a.a0, a.a1); g.stroke(); });
+    r.level.circles.forEach(q => { const c0 = P(q.p); g.strokeStyle = q.k === 'key' ? (q.c || '#ff9800') : '#ffe066'; g.beginPath(); g.ellipse(c0[0], c0[1], q.rad * d.sx * s, q.rad * d.sy * s, 0, 0, 7); g.stroke(); });
+    const sp = P(r.level.spawn); g.strokeStyle = '#7cd65a'; g.lineWidth = 2; g.beginPath(); g.arc(sp[0], sp[1], 5 * d.sx * s, 0, 7); g.stroke(); g.beginPath(); g.moveTo(sp[0] - 6, sp[1]); g.lineTo(sp[0] + 6, sp[1]); g.moveTo(sp[0], sp[1] - 6); g.lineTo(sp[0], sp[1] + 6); g.stroke();
+  }
+  function renderImpType() {
+    const el = $('impType'); if (!imp || !imp.pick) { el.innerHTML = ''; return; }
+    const L = imp.r.level, pk = imp.pick, o = pk.t === 's' ? L.segs[pk.i] : L.circles[pk.i];
+    el.innerHTML = pk.t === 's' ? typeChips(typeOfSeg(o), TYPES_SEG) + (o.k === 'portal' && o.side ? '<div class="acts2"><button class="mini" id="impFlip">Flip open side</button><button class="mini" id="impDelPart">Remove part</button></div>' : '<div class="acts2"><button class="mini" id="impDelPart">Remove part</button></div>')
+      : typeChips(o.k, TYPES_CIRC) + '<div class="acts2"><button class="mini" id="impDelPart">Remove part</button></div>';
+    el.querySelectorAll('[data-ty]').forEach(b => b.onclick = () => { if (pk.t === 's') setSegType(L, o, b.dataset.ty); else setCircType(o, b.dataset.ty); drawImport(); renderImpType(); });
+    const fl = $('impFlip'); if (fl) fl.onclick = () => { o.side = -o.side; drawImport(); };
+    $('impDelPart').onclick = () => { (pk.t === 's' ? L.segs : L.circles).splice(pk.i, 1); imp.pick = null; drawImport(); renderImpType(); };
+  }
+  $('impCv').addEventListener('click', e => {
+    if (!imp || !imp.P) return; const rc = $('impCv').getBoundingClientRect(), x = e.clientX - rc.left, y = e.clientY - rc.top, L = imp.r.level;
+    let best = 18, pick = null;
+    L.segs.forEach((q, i) => { const a = imp.P(q.a), b = imp.P(q.b), ex = b[0] - a[0], ey = b[1] - a[1], l2 = ex * ex + ey * ey || 1, t = Math.max(0, Math.min(1, ((x - a[0]) * ex + (y - a[1]) * ey) / l2)), d = Math.hypot(a[0] + ex * t - x, a[1] + ey * t - y); if (d < best) { best = d; pick = { t: 's', i }; } });
+    L.circles.forEach((q, i) => { const c0 = imp.P(q.p), d = Math.hypot(c0[0] - x, c0[1] - y) - 4; if (d < best) { best = d; pick = { t: 'c', i }; } });
+    imp.pick = pick; drawImport(); renderImpType();
+  });
+  function reportImport() {
+    const { r } = imp, R = r.report, F = R.found, li = (cls, t) => `<li class="${cls}"><i></i><span>${t}</span></li>`;
+    const parts = [['walls', F.walls], ['exit', F.exits], ['brick', F.bricks], ['ghost wall', F.ghosts], ['arc', F.arcs], ['checkpoint', F.checkpoints], ['key', F.keys], ['door', F.doors], ['portal pad', F.portals]].filter(x => x[1]).map(x => `${x[1]} ${x[0]}${x[1] > 1 && !/s$/.test(x[0]) ? 's' : ''}`);
+    let h = li('ok', 'Found ' + esc(parts.join(', ')) + ` in ${R.ms} ms.`);
+    h += li(R.counter != null ? (R.counterConfidence > 0.85 ? 'ok' : 'warn') : 'warn', R.counter != null ? `Bounce counter reads <b>${R.counter}</b>` + (R.counterConfidence > 0.85 ? '' : ' — please check it') + '.' : 'Could not read the bounce counter — enter it below.');
+    h += li('ok', `Scale ${R.scale.pxPerUnitX.toFixed(2)} × ${R.scale.pxPerUnitY.toFixed(2)} px per unit` + (R.scale.stretch !== 1 ? ` (stretch ${R.scale.stretch})` : '') + '.');
+    (R.notes || []).forEach(n => { h += li(/may be|No ball|Could not|disagreed/.test(n) ? 'warn' : 'ok', esc(n)); });
+    if (!F.exits) h += li('err', 'No red exit was found.');
+    $('impRep').innerHTML = h;
+    $('impCount').value = r.level.count;
+  }
+  function importedLevel() { const l = JSON.parse(JSON.stringify(imp.r.level)); l.count = Math.max(0, parseInt($('impCount').value || '0', 10)); return l; }
+  $('impFile').onchange = e => importFile(e.target.files[0]);
+  const dz = $('impDrop');
+  dz.addEventListener('dragover', e => { e.preventDefault(); dz.classList.add('over'); });
+  dz.addEventListener('dragleave', () => dz.classList.remove('over'));
+  dz.addEventListener('drop', e => { e.preventDefault(); dz.classList.remove('over'); importFile(e.dataTransfer.files[0]); });
+  $('impOpen').onclick = () => { if (!imp) return; libId = null; sel = []; begin(); lv = norm(importedLevel()); commit(); fit(); toast('Imported — edit anything that looks off'); $('estage').scrollIntoView({ behavior: 'smooth', block: 'start' }); };
+  $('impSolve').onclick = () => { if (!imp) return; const l = importedLevel(); libId = null; sel = []; begin(); lv = norm(l); commit(); WALLS_APP.play(JSON.parse(JSON.stringify(l)), true); };
+  window.WALLS_IMPORT = { importFile, last: () => imp && imp.r };
+
+  /* ---------- public ---------- */
+  window.WALLS_EDITOR = {
+    show(v) { visible = v; $('editView').hidden = !v; if (v) { fit(); refresh(); } },
+    open(l) { libId = null; sel = []; setLevel(l); persist(); },
+    get: () => lv,
+    select(keys) { sel = keys.slice(); refresh(); },
+  };
+  new ResizeObserver(() => fit()).observe($('estage'));
+
+  // boot
+  let start = null; try { start = JSON.parse(localStorage.getItem('walls.editor.current') || 'null'); } catch (e) {}
+  lv = norm(start && start.lv ? start.lv : tpl('box')); libId = start && start.libId || null;
+  renderTools(); renderLib();
+  requestAnimationFrame(loop);
+}
+</script>
